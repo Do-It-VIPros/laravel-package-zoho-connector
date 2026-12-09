@@ -1,4 +1,6 @@
-# CLAUDE.md
+# Contexte historique du connecteur
+
+> Ce fichier conserve un ancien instantané. Les scripts de test, nombres de tests, chemins et descriptions ci-dessous peuvent être dépassés. Pour les instructions actuelles, utiliser [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [README.md](README.md), `composer.json` et le code. En particulier, ne pas déduire d'un ancien descriptif bulk qu'un retry ou un callback a réussi.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with the Zoho Connector Laravel package.
 

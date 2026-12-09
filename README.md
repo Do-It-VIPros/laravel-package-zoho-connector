@@ -1,324 +1,196 @@
+# Zoho Connector
 
-# Laravel package - Zoho Connector
-```
-composer require agencedoit/zohoconnector
-```
-## Table of contents
-- [Laravel package - Zoho Connector](#laravel-package---zoho-connector)
-  - [Table of contents](#table-of-contents)
-  - [General](#general)
-    - [Requirements](#requirements)
-    - [Basics](#basics)
-      - [Creator](#creator)
-      - [CRM](#crm)
-  - [Configuration](#configuration)
-    - [Environnements variables](#environnements-variables)
-    - [Initalize](#initalize)
-    - [On Production environnement](#on-production-environnement)
-- [Usage](#usage)
-  - [Basic exemple](#basic-exemple)
-  - [Availables functions](#availables-functions)
-    - [CRUD functions](#crud-functions)
-      - [Get from Report](#get-from-report)
-      - [Get All from Report](#get-all-from-report)
-      - [Get by ID](#get-by-id)
-      - [Create](#create)
-      - [Update](#update)
-      - [Upload](#upload)
-    - [Custom functions](#custom-functions)
-      - [Custom GET](#custom-get)
-      - [Custom POS](#custom-post)
-    - [Bulk operations](#bulk-operations)
-      - [Automated gestion](#automated-gestion)
-      - [Create bulk](#create-bulk)
-      - [Read Bulk infos](#read-bulk-infos)
-      - [Download bulk](#download-bulk)
-    - [META functions](#meta-functions)
-      - [Get Forms Meta informations](#get-forms-meta-informations)
-      - [Get Fields Meta informations](#get-fields-meta-informations)
-      - [Get Reports Meta informations](#get-reports-meta-informations)
-      - [Get Pages Meta informations](#get-pages-meta-informations)
-  - [Todo](#todo)
+Package Laravel privé `agencedoit/zohoconnector` : authentification OAuth et accès à l'API Zoho Creator v2.1 depuis MSYS. Il sert notamment aux packages Elastic Models et Superset Sync.
 
-## General
+## Sommaire
 
-Laravel Package to manage a connexion to Zoho Creator API
+- [Prérequis et installation](#prérequis-et-installation)
+- [Configuration](#configuration)
+- [Authentification et diagnostic](#authentification-et-diagnostic)
+- [Architecture et stockage](#architecture-et-stockage)
+- [Utilisation](#utilisation)
+- [Catalogue des méthodes](#catalogue-des-méthodes)
+- [Mises à jour et critères](#mises-à-jour-et-critères)
+- [Routes disponibles](#routes-disponibles)
+- [Imports bulk et files](#imports-bulk-et-files)
+- [Erreurs et limites connues](#erreurs-et-limites-connues)
+- [Tests et documentation](#tests-et-documentation)
+- [Skills pour les agents IA](#skills-pour-les-agents-ia)
+- [FAQ](#faq)
 
-### Requirements
+## Prérequis et installation
 
-To use the service and interact with the Zoho API you need to get a client_id and a client_secret on the [Zoho API console](https://api-console.zoho.com).
-- Click on "Add Client" on top right
-- Use "Server-based Applications"
-- Fill the informations :
-    - Client Name : Your App Name
-    - Homepage URL : You App URL
-    - Authorized Redirect URIs : --APP_URL--/zoho/request-code-response <= IMPORTANT
-- You'll get the required client_id and client_secret
+- PHP `^8.2`, Laravel 11 ou 12 et accès au dépôt privé. Le projet MSYS peut utiliser le package local dans `packages/` ou une dépendance Composer selon sa configuration.
+- Une application OAuth **Server-based** dans la console Zoho du bon domaine, avec comme URI de retour `{APP_URL}/zoho/request-code-response`.
+- Une base Laravel pour les jetons et l'historique bulk ; l'extension PHP ZIP et un worker pour les traitements bulk.
 
-- PHP has to have the [zip extension](https://www.php.net/manual/en/zip.installation.php) installed. For Linux system, just type with the right php version :
-``` bash
-  sudo apt-get install php8.2-zip
-```
+Après installation de la dépendance dans l'application hôte, configurer l'environnement puis exécuter `php artisan migrate`. Le service provider charge automatiquement les migrations et les routes du package. La configuration et les secrets restent dans l'environnement de l'application, jamais dans le dépôt.
 
-### Basics
-
-#### Creator
-
-  To interact with Zoho Creator, all is based on report. 
-
-  The Zoho API documentation is available [here](https://www.zoho.com/creator/help/api/v2.1/).
-
-  The version of the Zoho API is the v2.1 .
-
-#### CRM
-
-Comming soon.
+Dans l'espace MSYS actuel, les dépôts des packages sont distincts et `composer.local.json` configure les chemins locaux ; ce fichier est ignoré par Git. Le `composer.json` MSYS le fusionne via le plugin Composer. Sur un nouveau poste, vérifier la présence du package, les droits aux dépôts privés, la configuration locale et le `composer.lock`, puis installer les dépendances depuis la racine MSYS (`composer install`, ou la commande équivalente de l'environnement). `composer.local.json.exemple` est un point de départ à comparer aux packages réellement nécessaires. Un changement dans ce dépôt doit être versionné dans **ce dépôt de package** ; le dépôt MSYS et son installation Composer restent des éléments distincts.
 
 ## Configuration
-### Environnements variables
 
-|Identifier|Required|Description|Availables values|Commentary|
-| :--------------- |:--:|:--------------- |:---------------:| ----------------:|
-|ZOHO_ACCOUNT_DOMAIN|No|Zoho domain name where your Zoho account is registred | eu, com, jp, in, com.au ...| Default value : eu |
-|ZOHO_CLIENT_ID|Yes| The client ID from https://api-console.zoho.<ZOHO_ACCOUNT_DOMAIN> | - | Default value : 1000.8cb99dxxxxxxxxxxxxx9be93|
-|ZOHO_CLIENT_SECRET|Yes| Your client secret from https://api-console.zoho.<ZOHO_ACCOUNT_DOMAIN> | - | Default value : 9b8xxxxxxxxxxxxxxxf|
-|ZOHO_SCOPE|No| The scope for your client | ZohoCreator.report.ALL, ZohoCreator.report.READ,ZohoCreator.bulk.CREATE ... see [API doc](https://www.zoho.com/creator/help/api/v2.1/oauth-overview.html#scopes)  | Default value : ZohoCreator.report.READ |
-|ZOHO_USER|Yes| Your Zoho user name | - | Default value : jason18|
-|ZOHO_APP_NAME|Yes| Your Zoho App identifier | - | Default value : zylker-store|
-|ZOHO_TOKENS_TABLE|No| tokens table name | - | Default value : zoho_connector_tokens |
-|ZOHO_CREATOR_ENVIRONMENT|No| Environnement to reach during the ZohoAPI calls (see [Zoho environnements](https://www.zoho.com/creator/help/deploy/environments/understand-environments.html))  | - | Default value : production |
-|ZOHO_REQUEST_TIMEOUT|No| Timeout for the get request | - | Default value : 30|
-| ----------- | -- | -------- | ------ | ---- |
-|ZOHO_BULK_DOWNLOAD_PATH|No| Path where the ZIP from bulk are loaded | - | Default value : storage_path("zohoconnector") |
-|ZOHO_BULKS_TABLE|No| bulk process table name | - | Default value : zoho_connector_bulk_history |
-|ZOHO_BULK_QUEUE|No| Queue name for the bulk process  | - | Default value : default |
+| Variable | Rôle / valeur par défaut |
+| --- | --- |
+| `ZOHO_ACCOUNT_DOMAIN` | Domaine Zoho, `eu` par défaut. |
+| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` | Identifiants OAuth du client. |
+| `ZOHO_USER`, `ZOHO_APP_NAME` | Propriétaire et nom technique de l'application Creator. |
+| `ZOHO_SCOPE` | Permissions OAuth ; `ZohoCreator.report.READ` par défaut. Adapter aux opérations réellement utilisées. |
+| `ZOHO_CREATOR_ENVIRONMENT` | Environnement Creator ; `production` par défaut. Le vérifier avant toute écriture. |
+| `ZOHO_REQUEST_TIMEOUT` | Délai HTTP en secondes, `30` par défaut ; appliqué explicitement à `get`, pas à tous les appels du service. |
+| `ZOHO_TOKENS_TABLE`, `ZOHO_BULKS_TABLE` | Tables des jetons et de l'historique bulk. |
+| `ZOHO_BULK_DOWNLOAD_PATH`, `ZOHO_BULK_QUEUE` | Répertoire des téléchargements et file des jobs ; par défaut `storage/zohoconnector` et `default`. |
+| `ZOHO_TEST_MODE`, `ZOHO_MOCK_MODE` | Paramètres destinés aux tests. `test_mode` contourne les contrôles de disponibilité et fournit un jeton factice ; `mock_mode` est défini dans la configuration mais aucun usage n'a été trouvé dans le code `src/` actuel. Aucun des deux ne garantit à lui seul que les requêtes HTTP sont simulées. |
 
+Les valeurs exactes et options se trouvent dans [config/zohoconnector.php](config/zohoconnector.php). Vérifier que les scopes du client couvrent la lecture des rapports et métadonnées, ainsi que les écritures ou le bulk nécessaires.
 
-### Initalize
-- us php artisan migrate
-- Be sure to have the APP_URL env var set.
-- Get a client_id and a client_secret from ZOHO => [Requirements](#Requirements).
-- Fill the Environnements variables as described in [Environnements variables](#Environnements-variables).
-- On DEV environnement, you can go on --APP_URL--/zoho/test to check if all your environnement is ready. Then click on "Request code page" link to activate the 
-on DEV environnement).
-- If the service is ready. You can now [use the service](#usage).
+## Authentification et diagnostic
 
-You can reset the service with the /zoho/reset-tokens route or by clicking the reset button on the /zoho/test page.
+1. Renseigner `APP_URL`, les variables Zoho et effectuer les migrations.
+2. Ouvrir `/zoho/request-code`, autoriser le client Zoho et terminer le retour OAuth. Les routes de demande et de retour sont enregistrées lorsque le service n'est pas prêt.
+3. En environnement autre que `production`, `/zoho/test` affiche l'état du connecteur et `/zoho/reset-tokens` permet de réinitialiser ses jetons. Ces routes ne sont pas disponibles en production.
+4. En cas d'échec, consulter `storage/logs/zohoconnector/`, vérifier le domaine, les scopes, l'environnement Creator et l'URI de retour.
 
-### On Production environnement
+## Architecture et stockage
 
-The /zoho/test page is not available.
+Le [service provider](src/ZohoConnectorServiceProvider.php) enregistre `ZohoCreatorService` comme singleton, fusionne la configuration et le canal de logs, charge les routes, les vues et les migrations. La façade `Agencedoit\ZohoConnector\Facades\ZohoCreatorFacade` expose ce service à Laravel. Les URL Creator sont construites à partir du domaine Zoho, du propriétaire et du nom technique de l'application ; l'en-tête `environment` est défini par `ZOHO_CREATOR_ENVIRONMENT`.
 
-Go on /zoho/request-code to activate the service (Once the parameters are set obviously).
+La table configurée par `ZOHO_TOKENS_TABLE` conserve les jetons d'accès et de renouvellement, leurs dates et leur durée. `isReady()` vérifie la table et un jeton utilisable ; cette vérification peut déclencher un renouvellement et écrire un nouveau jeton. `generateFirstToken($code)` échange le code OAuth ; `resetTokens()` vide la table. La table `ZOHO_BULKS_TABLE` conserve l'identifiant bulk, le rapport, les critères, l'étape, le callback et la dernière date de lancement. Les migrations sont dans [database/migrations/](database/migrations/).
 
-The /zoho/reset-tokens is not available too. To reset tokens, truncate the ZOHO_TOKENS_TABLE.
+Les journaux du canal `zohoconnector_log` sont configurés dans [config/zohoconnector_log.php](config/zohoconnector_log.php). Les logs et tables peuvent contenir des informations sensibles ; restreindre leur accès et ne pas recopier de jetons dans un ticket.
 
-# Usage
+## Utilisation
 
-## Basic exemple
+Importer explicitement la façade :
 
-``` php
-use ZohoCreatorApi;
+```php
+use Agencedoit\ZohoConnector\Facades\ZohoCreatorFacade as ZohoCreatorApi;
 
-public static function test() {
-  return ZohoCreatorApi::get("my_report");
-}
-
+$cursor = '';
+$page = ZohoCreatorApi::get('API_brand', '', $cursor);
+$tous = ZohoCreatorApi::getAll('API_brand');
+$record = ZohoCreatorApi::getByID('API_brand', '61757000000000001');
 ```
 
-## Availables functions
+`get` demande jusqu'à 1 000 enregistrements et actualise le curseur passé par référence. `getAll` suit les pages, avec un délai de deux secondes par défaut entre elles : tenir compte du volume et des limites API. Conserver les identifiants Creator sous forme de chaînes.
 
-### CRUD functions
+| Besoin | Méthodes |
+| --- | --- |
+| Créer, modifier, joindre un fichier | `create($form, $attributes, $additionalFields)`, `update($report, $id, $attributes, $additionalFields)`, `upload($report, $id, $field, $file)` |
+| Appeler une fonction Creator | `customFunctionGet($url, $parameters, $publicKey)` et `customFunctionPost($url, $body, $publicKey)` |
+| Lire les métadonnées | `getFormsMeta()`, `getFieldsMeta($form)`, `getReportsMeta()`, `getPagesMeta()` |
 
-#### Get from Report
+Attention aux formes de retour : `get` et `getAll` renvoient les éléments `data`, tandis que `getByID` renvoie le JSON complet de la réponse, contenant généralement sa clé `data`. Les fonctions personnalisées renvoient une réponse HTTP Laravel, non directement un tableau métier. Les signatures et les types de retour réels sont dans [ZohoCreatorService.php](src/Services/ZohoCreatorService.php) ; vérifier le résultat avant de poursuivre un traitement.
 
-``` php
-ZohoCreatorApi::get(<report_name>,<criterias>="",&<cursor>="");
-```
-Return the found records as an array.
+## Catalogue des méthodes
 
-This function has a 1000 records limit. If there is more the cursor variable will be filled.
+| Méthode | Entrée et résultat / effet |
+| --- | --- |
+| `isReady()` | Vérifie la disponibilité du service et d'un jeton ; peut renouveler ce dernier. |
+| `generateFirstToken($code)` | Échange un code OAuth et indique si le service est prêt. |
+| `resetTokens()` | Vide la table des jetons ; nécessite une réauthentification. |
+| `get($report, $criteria, &$cursor)` | Lit une page d'un rapport, jusqu'à 1 000 lignes demandées, et met à jour le curseur. |
+| `getAll($report, $criteria, $delay)` | Enchaîne les pages et renvoie leur contenu ; délai par défaut de deux secondes. |
+| `getByID($report, $id)` | Lit un enregistrement par rapport et renvoie la réponse JSON complète. |
+| `create($form, $attributes, $additionalFields)` | Crée des données dans un formulaire ; le résultat varie selon la réponse unitaire ou multiple. |
+| `update($report, $id, $attributes, $additionalFields)` | Modifie un enregistrement si l'ID est renseigné ; avec `null` ou une chaîne vide, utilise les critères ou IDs du mode multiple ci-dessous. |
+| `upload($report, $id, $field, $file)` | Envoie un fichier local ou téléchargé depuis une URL dans un champ du rapport ; renvoie le JSON Zoho. |
+| `customFunctionGet($url, $parameters, $publicKey)` | Appelle une fonction Creator par GET ; sans clé publique, utilise OAuth. Renvoie une réponse HTTP Laravel. |
+| `customFunctionPost($url, $body, $publicKey)` | Appelle une fonction par POST et renvoie une réponse HTTP Laravel. Le code effectue le contrôle de disponibilité et construit les en-têtes OAuth même avec une clé publique. |
+| `getFormsMeta()`, `getFieldsMeta($form)`, `getReportsMeta()`, `getPagesMeta()` | Renvoient respectivement les listes `forms`, `fields`, `reports` ou `pages` de la réponse. |
+| `createBulk($report, $criteria)` | Crée une lecture bulk et renvoie l'ID Zoho ; la requête demande jusqu'à 200 000 enregistrements. |
+| `readBulk($report, $id)`, `bulkIsReady($report, $id)` | Lisent le statut ; la seconde méthode renvoie vrai pour `Completed`. |
+| `downloadBulk($report, $id)` | Télécharge vers `ZOHO_BULK_DOWNLOAD_PATH` et renvoie un chemin ZIP ; le contrôle de réponse Zoho est commenté dans le code actuel. |
+| `createBulkAuto($report, $callbackUrl, $criteria)` | Crée une demande bulk, enregistre son historique et renvoie l'ID de cette ligne locale, distinct de l'ID Zoho. |
+| `readBulkAuto($historyId)` | Retrouve le rapport et l'ID Zoho dans l'historique local puis renvoie le statut fourni par `readBulk`. |
+| `bulkIsReadyAuto($historyId)` | Interroge le statut depuis l'historique et renvoie vrai pour `Completed`. |
+| `downloadBulkAuto($historyId)` | Retrouve le rapport et l'ID Zoho dans l'historique puis renvoie le chemin de téléchargement. |
+| `getWithBulk($report, $callbackUrl, $criteria)` | Met un job en file et renvoie `OK` si le dispatch ne lève pas d'exception ; ce n'est pas l'ID du bulk ni une preuve de fin. |
+| `extractCsvFromZip(...)`, `transformCsvToJson($path)` | Helpers de fichiers utilisés par le job ; la transformation remplace les points des en-têtes CSV par `->`. |
+| `test()` | Méthode de test interne renvoyant `blob` ; ne pas confondre avec un contrôle complet de connexion. |
 
-Check at ZohoCreatorApi::getAll() code function to see how handle the cursor and the loop.
+## Mises à jour et critères
 
-[See criterias by Zoho](https://www.zoho.com/creator/help/api/v2.1/get-records.html#search_criteria).
+`update($report, $id, $fields)` envoie un PATCH ciblé quand `$id` est présent. Avec `$id = null`, le tableau d'attributs doit contenir `data` et soit `criteria`, soit `ids`. Le mode multiple accepte aussi `skip_workflow` et `process_until_limit` ; ce dernier n'est transmis en query string que s'il vaut strictement `true`. La réponse multiple a la forme `['items' => ..., 'more_records' => ...]`. Vérifier les résultats et le périmètre plutôt que supposer que toutes les lignes ont été modifiées.
 
-#### Get All from Report
+Pour les critères de lecture, la chaîne Creator est transmise telle quelle. Un tableau est converti en concaténant pour chaque champ les clés `comparaison` et `value`, puis les conditions avec `&&` : le code ne construit pas une expression avancée avec parenthèses. Pour un critère complexe, vérifier explicitement la chaîne et le comportement de la version cible. Les mises à jour et les fonctions personnalisées peuvent modifier des données ou déclencher des workflows Creator.
 
-``` php
-ZohoCreatorApi::getAll(<report_name>,<criterias>="");
-```
-Return the found records as an array.
+## Routes disponibles
 
-This function may be very long. Look at the function to see who use it.
+| Route GET | Condition et comportement |
+| --- | --- |
+| `/zoho/request-code`, `/zoho/request-code-response` | Enregistrées quand `isReady()` est faux ; initialisation et retour OAuth. |
+| `/zoho/test` | Hors `APP_ENV=production` : affiche la vue de diagnostic. |
+| `/zoho/reset-tokens` | Hors production : appelle `resetTokens()` et vide la table de jetons. |
+| `/zoho/wip` | Hors production : la méthode de test actuelle appelle `update` sur un rapport et un ID codés en dur ; ce n'est pas une lecture seule et la cible Creator dépend de la configuration. |
 
-[See criterias by Zoho](https://www.zoho.com/creator/help/api/v2.1/get-records.html#search_criteria).
+Les conditions se trouvent dans [routes/web.php](routes/web.php), les effets dans [ZohoController.php](src/Http/Controllers/ZohoController.php). Un `APP_ENV` non productif ne garantit pas que la cible Creator est non productive.
 
-#### Get by ID
+## Imports bulk et files
 
-``` php
-ZohoCreatorApi::getByID(<report_name>,<object_id>);
-```
-Return the found record as an array.
+Le processus manuel utilise `createBulk($report, $criteria)`, `readBulk($report, $id)` puis `downloadBulk($report, $id)`. `getWithBulk($report, $callbackUrl, $criteria)` lance le traitement automatisé : configurer le worker Laravel sur `ZOHO_BULK_QUEUE` et un callback accessible. Le résultat transformé est transmis au callback par `json_location` ; le ZIP et le CSV temporaires sont nettoyés.
 
-field_config is set to "all".
+Le job écrit les étapes `created`, `reading`, `ready`, `downloaded`, `extracted`, `transformed`, puis `finished`. Il interroge le statut toutes les dix secondes jusqu'à `Completed`, sans limite de boucle explicite dans ce code. Il appelle ensuite le callback en **GET** avec `json_location`. Le code ne vérifie pas explicitement le statut HTTP du callback avant d'inscrire `finished` et capture les exceptions en les journalisant : ni `finished` ni la fin du job ne prouvent une réception effective du fichier. Vérifier le callback, le fichier et les logs avant une reprise.
 
-#### Create
+## Erreurs et limites connues
 
-``` php
-ZohoCreatorApi::create(<form_name>,<attributes>,<additional_fields>=[]);
-```
-Add a record in the form with the given attributes
+- `get` traite les codes Creator 9280 et 3100 comme absence de résultats seulement pour les statuts HTTP acceptés par son code ; 401, 403, 429 et les erreurs serveur restent des erreurs. Le curseur est vidé dans le cas sans résultat.
+- Le contrôle générique attend une réponse HTTP réussie et le code Zoho `3000` ; le code `2945` signale un problème de scope. Les exceptions sont journalisées et souvent réémises avec le code `503` : conserver la cause et le contexte d'origine.
+- `customFunctionGet` journalise actuellement l'objet réponse au niveau erreur même en cas de réponse réussie : éviter de recopier ce contenu sans examen et distinguer le niveau du log d'un échec réel.
+- `downloadBulk` renvoie le chemin du fichier sans contrôle HTTP explicite dans cette méthode. Contrôler le fichier et le statut du processus avant exploitation.
+- Les méthodes de création, de mise à jour et de téléchargement peuvent produire des effets externes. Le contenu de `tests/README.md` comprend des chiffres et affirmations historiques : privilégier les tests et scripts réellement présents et ne pas assimiler des mocks à une preuve de production.
 
-#### Update
+## Tests et documentation
 
-``` php
-ZohoCreatorApi::update(<report_name>,<id>,<attributes>,<additional_fields>=[]);
-```
-Update a record with the given attributes
+Depuis le package, avec ses dépendances de développement installées : `composer test`, `composer test:core` ou `composer test:mock`. Voir [tests/README.md](tests/README.md) et la [documentation API locale](docs/zoho-creator-api-doc/README.md). Les tests mockés ne prouvent pas la connexion à Creator.
 
-#### Upload
+## Skills pour les agents IA
 
-``` php
-ZohoCreatorApi::upload(<report_name>,<id>,<field>,<file>);
-```
-Upload a file in the given report+ id + field 
+Ce package comprend deux skills au format `SKILL.md` :
 
-### Custom functions
+- [zoho-creator-api](.agents/skills/zoho-creator-api/SKILL.md) : appels API, rapports, pagination et erreurs.
+- [zoho-creator-oauth-bulk](.agents/skills/zoho-creator-oauth-bulk/SKILL.md) : OAuth, jetons et traitements bulk.
 
-#### Custom GET
+Les instructions communes sont dans `.agents/skills/` et les points d'entrée Claude Code dans `.claude/skills/` les référencent. Pour la découverte locale par Codex, lancer la session depuis ce package ou un sous-dossier ; Claude Code peut également découvrir les skills imbriqués en travaillant sur les fichiers du package. Selon l'environnement et sa configuration, un rechargement ou une nouvelle session peut être nécessaire. Pour ChatGPT ou Claude en dehors de ces outils locaux, la mise à disposition du skill dépend du produit et de ses mécanismes d'import.
 
-``` php
-ZohoCreatorApi::customFunctionGet(<url>,<parameters>=[],<public_key>="");
-```
-Call a custom zoho creator API function with GET.
-If a public key is given, it will be added to the request.
-If there is no public key, the auth token will be used.
+## FAQ
 
-#### Custom POST
+### Pourquoi la connexion ne fonctionne-t-elle pas ?
 
-``` php
-ZohoCreatorApi::customFunctionPost(<url>,<datas>=[],<public_key>="");
-```
-Call a custom zoho creator API function with POST.
-If a public key is given, it will be added to the request.
-If there is no public key, the auth token will be used.
-datas is the body in JSON format.
+Contrôler l'URI OAuth exacte, le domaine du compte, les jetons, les scopes, le nom technique de l'application et l'environnement Creator, puis lire les logs du connecteur.
 
-### Bulk operations
+### Pourquoi manque-t-il des enregistrements ?
 
-Bulk operations to get informations with Zoho is a 3 steps process :
-  - Create bulk
-  - Read status
-  - Download result
-This functionality is available in this package or with a step by step process or fully automatised with the Laravel Jobs.
+`get` ne lit qu'une page : suivre le curseur ou utiliser `getAll`. Vérifier aussi les critères et les droits sur le rapport.
 
-#### Automated gestion
+### Pourquoi le bulk reste-t-il en attente ?
 
-The whole bulk process in on function. The result is a JSON file.
-This function require :
- - the [zip extension](https://www.php.net/manual/en/zip.installation.php) of PHP.
- - A laravel [queue processor](https://laravel.com/docs/11.x/queues#connections-vs-queues)
-    ``` bash
-    php artisan queue:work
-    ```
-    Aditionnals options:
-    --tries=3 => multiple try in case of failure
-    --queue=secondary => to choose your queue. Don't forget to change the ZOHO_BULK_QUEUE env variable 
+Vérifier le worker, sa connexion et sa file, les permissions bulk, l'extension ZIP, le stockage et l'accès au callback. Consulter l'historique bulk et les logs.
 
-Just use the function : 
-``` php
-  ZohoCreatorApi::getWithBulk(<report_name>, <call_back_url>, <criterias>="")
-```
-This launch a laravel JOB and send to the callback_url by the parameter json_location, the location of the downloaded,extracted,transformed report datas in JSON.
-The downloaded ZIP and the extracted CSV file are deleted during the process for storage optimization.
+### Le connecteur utilise-t-il Zoho CRM ?
 
-#### Create bulk
+Les méthodes documentées ici concernent Creator ; ne pas supposer une prise en charge CRM.
 
-``` php
-  ZohoCreatorApi::createBulk(<report_name>,<criterias>="");
-```
-Create the bulk request.
+### Existe-t-il une méthode publique pour supprimer un enregistrement Creator ?
 
-[See criterias by Zoho](https://www.zoho.com/creator/help/api/v2.1/get-records.html#search_criteria).
+La documentation locale de l'API Zoho décrit une opération de suppression, mais le service de ce package ne déclare pas de méthode publique `delete` dans sa version actuelle. Vérifier le code et les fonctionnalités réellement exposées avant de l'utiliser.
 
-#### Read Bulk infos
+### Pourquoi `getByID` et `get` n'ont-ils pas la même forme de réponse ?
 
-``` php
-  ZohoCreatorApi::readBulk(<report_name>,<bulk_id>="");
-```
-Return the bulk request infos as an array.
+`get` extrait la clé `data` pour renvoyer les lignes d'une page ; `getByID` retourne la réponse JSON entière. Un appelant ne doit pas supposer que les deux valeurs ont la même structure.
 
-#### Download bulk
+### `ZOHO_TEST_MODE=true` empêche-t-il les appels réseau ?
 
-``` php
-  ZohoCreatorApi::downloadBulk(<report_name>,<bulk_id>="");
-```
-Download the bulk request result in the ZOHO_BULK_DOWNLOAD_PATH.
+Non. Ce paramètre contourne notamment les contrôles de disponibilité et fournit un jeton factice, mais les méthodes utilisent toujours le client HTTP. Le paramètre `ZOHO_MOCK_MODE` n'est pas exploité dans `src/` actuellement. Utiliser des mocks HTTP explicites et contrôler les cibles de test.
 
-### META functions
+### Pourquoi une route de test a-t-elle modifié Creator ?
 
-#### Get Forms Meta informations
+La route `/zoho/wip`, chargée hors production Laravel, appelle actuellement une mise à jour Creator codée en dur. `APP_ENV=local` ne garantit pas que `ZOHO_CREATOR_ENVIRONMENT` pointe vers un environnement de test. Vérifier les deux configurations avant tout appel.
 
-``` php
-ZohoCreatorApi::getFormsMeta();
-```
-Return the meta information of all the forms present in a Zoho Creator application.
-Require the scope ZohoCreator.meta.application.READ
+### L'historique bulk affiche `finished` : le destinataire a-t-il reçu le fichier ?
 
-#### Get Fields Meta informations
+Pas nécessairement. Le job envoie un GET au callback puis renseigne `finished` sans contrôle explicite du statut HTTP de sa réponse. Contrôler la réception côté destinataire, le fichier JSON et les logs.
 
-``` php
-ZohoCreatorApi::getFieldsMeta(<form>);
-```
-Return the meta information of all the fields of a form.
-Require the scope ZohoCreator.meta.form.READ
+### Comment interpréter une exception de code `503` ?
 
-#### Get Reports Meta informations
-
-``` php
-ZohoCreatorApi::getReportsMeta();
-```
-Return the meta information of all the reports present in a Zoho Creator application.
-Require the scope ZohoCreator.meta.application.READ
-
-#### Get Pages Meta informations
-
-``` php
-ZohoCreatorApi::getPagesMeta();
-```
-Return the meta information of all the pages present in a Zoho Creator application.
-Require the scope ZohoCreator.meta.application.READ
-
-## Testing
-
-The package includes a comprehensive test suite with 116 tests covering all functionality:
-
-```bash
-# Run all tests (recommended)
-composer test
-
-# Run specific test groups
-composer test:core      # Unit tests (foundation + models)
-composer test:mock      # Workflow simulation tests
-composer test:models    # Model tests only
-composer test:foundation # Infrastructure tests only
-```
-
-**Test Coverage:**
-- ✅ **116 tests** with **507 assertions**
-- ✅ **Foundation Infrastructure**: 100% covered
-- ✅ **Models & Core Components**: 100% covered  
-- ✅ **Workflow Simulations**: 100% covered
-- ✅ **Fast & Reliable**: 0.47s execution time
-
-## API Documentation
-
-Complete Zoho Creator API v2.1 documentation is included in `/docs/zoho-creator-api-doc/` covering:
-
-- Authentication & OAuth2 flow
-- CRUD operations with examples
-- Bulk processing workflows
-- Error codes & troubleshooting
-- File operations
-- Metadata access
+Plusieurs méthodes réémettent les exceptions avec ce code, y compris après une erreur Zoho précise. Examiner le message, le statut HTTP et le code Zoho présents dans les logs plutôt que conclure automatiquement à une indisponibilité générale.

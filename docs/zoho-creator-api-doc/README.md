@@ -2,6 +2,8 @@
 
 This directory contains comprehensive documentation for the Zoho Creator API v2.1, converted from the official Zoho documentation for easier reference and LLM consumption.
 
+> Copie locale de référence susceptible de dater. Elle décrit l'API Zoho en général, pas nécessairement les fonctionnalités implémentées par ce package. Vérifier le [service du connecteur](../../src/Services/ZohoCreatorService.php), le [README du package](../../README.md) et la documentation Zoho actuelle avant de s'appuyer sur un contrat ou une limite.
+
 ## Table of Contents
 
 ### General Information
@@ -44,10 +46,9 @@ This directory contains comprehensive documentation for the Zoho Creator API v2.
 ## Key API Characteristics
 
 - **Base URL**: `https://<base_url>/creator/v2.1/`
-- **Authentication**: OAuth 2.0 with Bearer tokens
-- **Rate Limits**: 5 refresh tokens per minute, maximum 200 records per request
+- **Authentication**: OAuth 2.0 ; le connecteur construit l'en-tête `Authorization: Zoho-oauthtoken ...`.
 - **Supported Formats**: JSON (default), CSV
-- **Maximum Records per Request**: 200 for most operations, up to 1000 for reads
+- **Pagination**: la méthode `get` du connecteur demande jusqu'à 1 000 enregistrements et suit `record_cursor` via `getAll`. Les limites des autres opérations et de l'API doivent être vérifiées sur leur documentation spécifique.
 
 ## Common OAuth Scopes
 
