@@ -11,7 +11,7 @@
 
 2. **Select Client Type**
    - Choose appropriate client type
-   - Refer to [OAuth overview](/accounts/protocol/oauth.html) for details
+   - Refer to the local [OAuth overview](oauth-overview.md) for Creator authentication details
 
 3. **Enter Application Details**
    - Provide **Client Name**
